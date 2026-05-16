@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MindFlow Premium</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #080810; }
+
+/* ─── CSS VARIABLES / THEMES ─── */
+:root {
+  --bg: #080810;
+  --bg2: rgba(12,12,20,0.97);
+  --border: rgba(255,255,255,0.09);
+  --accent: #e50914;
+  --accent2: #ff3340;
+  --text: rgba(255,255,255,0.88);
+  --text2: rgba(255,255,255,0.45);
+  --node-bg: rgba(14,14,22,0.96);
+  --glow: rgba(229,9,20,0.35);
+  --canvas-tint: transparent;
+  --conn-glow: rgba(229,9,20,0.5);
+  --cursor-color: #e50914;
+}
+.theme-cyberpunk {
+  --bg: #050510; --bg2: rgba(5,5,20,0.97); --accent: #00fff7; --accent2: #ff00e5;
+  --text: rgba(0,255,247,0.9); --text2: rgba(0,255,247,0.4); --node-bg: rgba(5,5,25,0.96);
+  --glow: rgba(0,255,247,0.3); --conn-glow: rgba(0,255,247,0.6); --cursor-color: #00fff7;
+}
+.theme-neon-blue {
+  --bg: #030812; --bg2: rgba(3,8,22,0.97); --accent: #4a9eff; --accent2: #7ab8ff;
+  --text: rgba(255,255,255,0.9); --node-bg: rgba(5,12,30,0.96);
+  --glow: rgba(74,158,255,0.3); --conn-glow: rgba(74,158,255,0.6); --cursor-color: #4a9eff;
+}
+.theme-purple-noir {
+  --bg: #070510; --bg2: rgba(10,7,20,0.97); --accent: #b44aff; --accent2: #d080ff;
+  --text: rgba(240,220,255,0.9); --node-bg: rgba(12,8,25,0.96);
+  --glow: rgba(180,74,255,0.3); --conn-glow: rgba(180,74,255,0.6); --cursor-color: #b44aff;
+}
+.theme-synthwave {
+  --bg: #0a0518; --bg2: rgba(10,5,24,0.97); --accent: #ff6ec7; --accent2: #ff9de2;
+  --text: rgba(255,230,255,0.9); --node-bg: rgba(15,8,30,0.96);
+  --glow: rgba(255,110,199,0.3); --conn-glow: rgba(255,110,199,0.6); --cursor-color: #ff6ec7;
+}
+.theme-minimal-white {
+  --bg: #f0f0f4; --bg2: rgba(245,245,250,0.98); --border: rgba(0,0,0,0.1);
+  --accent: #1a1a2e; --accent2: #333; --text: rgba(10,10,20,0.88); --text2: rgba(10,10,20,0.4);
+  --node-bg: rgba(255,255,255,0.96); --glow: rgba(26,26,46,0.15); --conn-glow: rgba(26,26,46,0.4); --cursor-color: #1a1a2e;
+}
+
+/* ─── CUSTOM CURSOR ─── */
+* { cursor: none !important; }
+#cursor-dot {
+  position: fixed; top: 0; left: 0; width: 10px; height: 10px;
+  border-radius: 50%; background: var(--cursor-color);
+  pointer-events: none; z-index: 99999;
+  transform: translate(-50%, -50%);
+  transition: width 0.15s, height 0.15s, opacity 0.15s;
+  mix-blend-mode: difference;
+}
+#cursor-ring {
+  position: fixed; top: 0; left: 0; width: 36px; height: 36px;
+  border-radius: 50%; border: 1.5px solid var(--cursor-color);
+  pointer-events: none; z-index: 99998;
+  transform: translate(-50%, -50%);
+  opacity: 0.5;
+  transition: width 0.2s, height 0.2s, opacity 0.2s, border-color 0.2s;
+}
+#cursor-glow {
+  position: fixed; top: 0; left: 0; width: 80px; height: 80px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--glow) 0%, transparent 70%);
+  pointer-events: none; z-index: 99997;
+  transform: translate(-50%, -50%);
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+body.connecting #cursor-dot { width: 14px; height: 14px; background: #00ff88; }
+body.connecting #cursor-ring { border-color: #00ff88; width: 44px; height: 44px; }
+body.dragging #cursor-dot { width: 16px; height: 16px; }
+body.dragging #cursor-ring { width: 50px; height: 50px; opacity: 0.3; }
+body.hovering #cursor-ring { width: 48px; height: 48px; opacity: 0.8; }
+body.resizing #cursor-dot { width: 8px; height: 8px; opacity: 0.7; }
+
+/* ─── LAYOUT ─── */
+#app { width: 100vw; height: 100vh; background: var(--bg); position: relative; overflow: hidden; }
+
+/* ─── TOPBAR ─── */
+#topbar {
+  position: absolute; top: 0; left: 0; right: 0; height: 50px;
+  background: var(--bg2); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 5px; padding: 0 14px; z-index: 200;
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+}
+.brand { color: var(--accent); font-family: 'Syne', sans-serif; font-weight: 800; font-size: 17px; letter-spacing: -0.5px; margin-right: 4px; }
+.brand span { color: var(--text); }
+.sep { width: 1px; height: 26px; background: var(--border); margin: 0 3px; flex-shrink: 0; }
+.tb-btn {
+  background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+  color: var(--text2); border-radius: 7px; padding: 5px 11px; font-size: 12px;
+  font-family: 'Inter', sans-serif; font-weight: 500;
+  transition: all 0.18s cubic-bezier(0.34,1.56,0.64,1); white-space: nowrap; flex-shrink: 0;
+}
+.tb-btn:hover { background: rgba(255,255,255,0.1); color: var(--text); transform: translateY(-1px); }
+.tb-btn.active { background: rgba(var(--accent-rgb,229,9,20),0.2); border-color: var(--accent); color: var(--accent); }
+.tb-btn.active:hover { transform: translateY(-1px); }
+#zoom-disp { color: var(--text2); font-size: 11px; font-family: 'JetBrains Mono', monospace; min-width: 42px; text-align: center; }
+.spacer { flex: 1; }
+
+/* ─── SHEETS BAR ─── */
+#sheets-bar {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 36px;
+  background: var(--bg2); border-top: 1px solid var(--border);
+  display: flex; align-items: center; gap: 3px; padding: 0 8px; z-index: 200;
+  overflow-x: auto; backdrop-filter: blur(20px);
+}
+.sheet-tab {
+  background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+  color: var(--text2); border-radius: 6px; padding: 3px 10px; font-size: 11px;
+  font-family: 'Inter', sans-serif; transition: all 0.15s; white-space: nowrap;
+  display: flex; align-items: center; gap: 5px;
+}
+.sheet-tab:hover { background: rgba(255,255,255,0.07); color: var(--text); }
+.sheet-tab.active { background: rgba(255,255,255,0.08); border-color: var(--accent); color: var(--accent); }
+.del-s { color: var(--text2); font-size: 10px; opacity: 0.5; }
+.del-s:hover { color: var(--accent); opacity: 1; }
+.add-sheet { background: none; border: 1px dashed rgba(255,255,255,0.12); color: var(--text2); border-radius: 6px; padding: 3px 8px; font-size: 11px; }
+.add-sheet:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ─── CANVAS ─── */
+#canvas-wrap { position: absolute; top: 50px; left: 0; right: 0; bottom: 36px; overflow: hidden; }
+#grid-bg { position: absolute; top: 0; left: 0; pointer-events: none; }
+#canvas { position: absolute; top: 0; left: 0; transform-origin: 0 0; width: 4000px; height: 4000px; }
+#canvas-tint { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; background: var(--canvas-tint); }
+#conn-svg { position: absolute; top: 0; left: 0; width: 4000px; height: 4000px; pointer-events: none; overflow: visible; z-index: 1; }
+#nodes-layer { position: absolute; top: 0; left: 0; z-index: 10; }
+
+/* ─── NODES ─── */
+.node-el {
+  position: absolute; background: var(--node-bg);
+  border: 2px solid rgba(255,255,255,0.12); border-radius: 14px;
+  padding: 11px 14px; min-width: 130px;
+  user-select: none;
+  transition: border-color 0.2s, box-shadow 0.25s, transform 0.15s;
+  will-change: transform;
+}
+.node-el:hover {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 1px var(--accent), 0 0 30px var(--glow), 0 8px 32px rgba(0,0,0,0.8) !important;
+  transform: translateY(-2px);
+}
+.node-el.selected {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 40px var(--glow), 0 12px 40px rgba(0,0,0,0.9) !important;
+}
+.node-el.dragging {
+  z-index: 1000; transition: box-shadow 0.1s;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 50px var(--glow), 0 20px 60px rgba(0,0,0,0.95) !important;
+  transform: rotate(1.5deg) scale(1.03) !important;
+}
+.node-el.connecting-source { border-color: #00ff88 !important; box-shadow: 0 0 0 2px #00ff88, 0 0 30px rgba(0,255,136,0.4) !important; }
+.n-badge { font-size: 9px; text-transform: uppercase; letter-spacing: 1.4px; opacity: 0.6; margin-bottom: 5px; font-family: 'JetBrains Mono', monospace; }
+.n-text { font-size: 13px; color: var(--text); outline: none; word-break: break-word; min-height: 18px; font-family: 'Inter', sans-serif; line-height: 1.4; }
+.n-text:empty:before { content: 'Click to edit...'; opacity: 0.25; }
+.n-img-wrap { margin-bottom: 8px; border-radius: 8px; overflow: hidden; position: relative; }
+.n-img-wrap img { width: 100%; display: block; border-radius: 8px; object-fit: cover; }
+.n-img-wrap .rm-img { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,0.7); color: #fff; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 11px; display: none; align-items: center; justify-content: center; }
+.n-img-wrap:hover .rm-img { display: flex; }
+
+/* ─── CONNECTION PORTS — totally reworked ─── */
+.port {
+  position: absolute; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--accent); border: 2.5px solid rgba(255,255,255,0.3);
+  z-index: 30; opacity: 0;
+  transition: opacity 0.18s, transform 0.18s, box-shadow 0.18s;
+  pointer-events: all;
+}
+.node-el:hover .port { opacity: 1; }
+.port:hover {
+  transform: scale(1.5) !important; opacity: 1 !important;
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.2), 0 0 16px var(--conn-glow);
+}
+.port.port-active { opacity: 1 !important; animation: portPulse 0.9s ease-in-out infinite; }
+@keyframes portPulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--glow); transform: scale(1); }
+  50% { box-shadow: 0 0 0 8px transparent; transform: scale(1.3); }
+}
+.port-r { right: -10px; top: 50%; transform: translateY(-50%); }
+.port-l { left: -10px; top: 50%; transform: translateY(-50%); }
+.port-t { top: -10px; left: 50%; transform: translateX(-50%); }
+.port-b { bottom: -10px; left: 50%; transform: translateX(-50%); }
+.port-r:hover { transform: translateY(-50%) scale(1.5) !important; }
+.port-l:hover { transform: translateY(-50%) scale(1.5) !important; }
+.port-t:hover { transform: translateX(-50%) scale(1.5) !important; }
+.port-b:hover { transform: translateX(-50%) scale(1.5) !important; }
+.port-r.port-active { transform: translateY(-50%); }
+.port-l.port-active { transform: translateY(-50%); }
+.port-t.port-active { transform: translateX(-50%); }
+.port-b.port-active { transform: translateX(-50%); }
+
+/* SNAP indicator */
+.port.snap-target {
+  opacity: 1 !important; background: #00ff88 !important;
+  transform: scale(1.8) !important;
+  box-shadow: 0 0 0 4px rgba(0,255,136,0.3), 0 0 20px rgba(0,255,136,0.6) !important;
+}
+.port-r.snap-target { transform: translateY(-50%) scale(1.8) !important; }
+.port-l.snap-target { transform: translateY(-50%) scale(1.8) !important; }
+.port-t.snap-target { transform: translateX(-50%) scale(1.8) !important; }
+.port-b.snap-target { transform: translateX(-50%) scale(1.8) !important; }
+
+/* ─── RESIZE HANDLE ─── */
+.resize-h { position: absolute; right: 4px; bottom: 4px; width: 12px; height: 12px; opacity: 0; z-index: 25; }
+.resize-h::after { content: ''; display: block; width: 7px; height: 7px; border-right: 2px solid var(--text2); border-bottom: 2px solid var(--text2); border-radius: 1px; }
+.node-el:hover .resize-h { opacity: 0.7; }
+
+/* ─── IMAGE DROP ZONE (shown when dragging image over canvas) ─── */
+#img-drop-overlay {
+  position: absolute; inset: 0; z-index: 500;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.5); backdrop-filter: blur(4px);
+  border: 2px dashed var(--accent); border-radius: 12px;
+  color: var(--accent); font-family: 'Syne', sans-serif; font-size: 24px; font-weight: 700;
+  pointer-events: none;
+}
+#img-drop-overlay.active { display: flex; }
+
+/* ─── MINIMAP ─── */
+#minimap {
+  position: absolute; bottom: 44px; right: 10px; width: 120px; height: 75px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 10px;
+  overflow: hidden; z-index: 50; backdrop-filter: blur(10px);
+}
+#mm-canvas { width: 100%; height: 100%; display: block; }
+#mm-vp { position: absolute; border: 1.5px solid var(--accent); border-radius: 2px; pointer-events: none; top: 0; left: 0; opacity: 0.8; }
+
+/* ─── CONTEXT MENU ─── */
+#ctx-menu {
+  position: fixed; background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 5px; z-index: 9999; min-width: 165px;
+  backdrop-filter: blur(20px); box-shadow: 0 16px 48px rgba(0,0,0,0.9);
+  display: none; animation: ctxIn 0.15s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes ctxIn { from { opacity:0; transform:scale(0.92) translateY(-4px); } to { opacity:1; transform:scale(1) translateY(0); } }
+.ctx-i { padding: 7px 12px; border-radius: 7px; color: var(--text); font-size: 12px; font-family: 'Inter', sans-serif; font-weight: 500; }
+.ctx-i:hover { background: rgba(255,255,255,0.08); }
+.ctx-i.danger { color: rgba(255,80,80,0.9); }
+.ctx-i.danger:hover { background: rgba(229,9,20,0.2); color: #ff4444; }
+.ctx-sep { height: 1px; background: var(--border); margin: 3px 0; }
+.ctx-head { color: var(--text2); font-size: 9px; padding: 5px 12px; letter-spacing: 1.2px; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; }
+
+/* ─── RIGHT PANEL ─── */
+#rpanel {
+  position: absolute; top: 58px; right: 10px; width: 220px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 14px;
+  padding: 14px; z-index: 150; display: none;
+  backdrop-filter: blur(20px); box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+  animation: panelIn 0.2s cubic-bezier(0.34,1.56,0.64,1);
+}
+@keyframes panelIn { from { opacity:0; transform:translateX(12px) scale(0.95); } to { opacity:1; transform:translateX(0) scale(1); } }
+.rp-head { color: var(--text2); font-size: 9px; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 10px; font-family: 'JetBrains Mono', monospace; }
+.rp-lbl { color: var(--text2); font-size: 10px; margin: 10px 0 5px; font-family: 'Inter', sans-serif; }
+.swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.sw { width: 26px; height: 26px; border-radius: 7px; border: 2px solid transparent; transition: transform 0.15s cubic-bezier(0.34,1.56,0.64,1); }
+.sw:hover { transform: scale(1.25); }
+.sw.active { border-color: #fff; }
+.font-row { display: flex; flex-wrap: wrap; gap: 3px; }
+.fb { background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: var(--text2); border-radius: 6px; padding: 3px 7px; font-size: 10px; transition: all 0.15s; }
+.fb:hover, .fb.on { background: rgba(255,255,255,0.1); border-color: var(--accent); color: var(--text); }
+input[type=range].sl { -webkit-appearance: none; width: 100%; height: 3px; background: rgba(255,255,255,0.12); border-radius: 2px; outline: none; }
+input[type=range].sl::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); }
+.rp-section { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 10px; }
+.color-picker-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+.color-picker-row input[type=color] { width: 30px; height: 26px; border: 1px solid var(--border); border-radius: 6px; background: none; padding: 2px; }
+.color-picker-row label { font-size: 10px; color: var(--text2); font-family: 'Inter', sans-serif; }
+.theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.theme-btn { background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: var(--text2); border-radius: 7px; padding: 5px 6px; font-size: 9px; font-family: 'Inter', sans-serif; text-align: center; transition: all 0.15s; }
+.theme-btn:hover { background: rgba(255,255,255,0.09); color: var(--text); border-color: var(--accent); }
+.theme-btn.active-theme { border-color: var(--accent); color: var(--accent); background: rgba(255,255,255,0.07); }
+.upload-btn { background: rgba(255,255,255,0.05); border: 1px dashed var(--border); color: var(--text2); border-radius: 8px; padding: 7px; font-size: 11px; font-family: 'Inter', sans-serif; width: 100%; text-align: center; margin-top: 5px; }
+.upload-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ─── GRADIENT PICKER ─── */
+.grad-row { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+.grad-swatch { width: 28px; height: 28px; border-radius: 7px; border: 2px solid transparent; transition: transform 0.15s; }
+.grad-swatch:hover { transform: scale(1.2); }
+.grad-swatch.active { border-color: #fff; }
+
+/* ─── HINT ─── */
+#hint {
+  position: absolute; bottom: 46px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.7); border: 1px solid var(--border);
+  color: var(--text2); font-size: 11px; font-family: 'Inter', sans-serif;
+  border-radius: 20px; padding: 5px 16px; pointer-events: none; opacity: 0;
+  transition: opacity 0.3s; z-index: 300; white-space: nowrap;
+  backdrop-filter: blur(10px);
+}
+#hint.show { opacity: 1; }
+
+/* ─── ANIMATIONS ─── */
+@keyframes nodeIn { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: scale(1); } }
+@keyframes flowAnim { to { stroke-dashoffset: -24; } }
+@keyframes particleFlow { to { stroke-dashoffset: -40; } }
+.conn-flow { animation: flowAnim 0.6s linear infinite; }
+.conn-particle { animation: particleFlow 1.2s linear infinite; }
+
+/* ─── CONNECTION STATUS BAR ─── */
+#conn-status {
+  position: absolute; top: 60px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,255,136,0.12); border: 1px solid rgba(0,255,136,0.4);
+  color: #00ff88; font-size: 11px; font-family: 'JetBrains Mono', monospace;
+  border-radius: 20px; padding: 5px 16px; z-index: 400; display: none;
+  backdrop-filter: blur(10px); white-space: nowrap;
+  box-shadow: 0 0 20px rgba(0,255,136,0.2);
+}
+#conn-status.show { display: block; animation: statusPop 0.2s cubic-bezier(0.34,1.56,0.64,1); }
+@keyframes statusPop { from { opacity:0; transform:translateX(-50%) scale(0.85); } to { opacity:1; transform:translateX(-50%) scale(1); } }
+
+/* scrollbar */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- Custom cursors -->
+<div id="cursor-glow"></div>
+<div id="cursor-ring"></div>
+<div id="cursor-dot"></div>
+
+<div id="app">
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <span class="brand">Mind<span>Flow</span></span>
+    <div class="sep"></div>
+    <button class="tb-btn active" id="btn-sel" onclick="setMode('select')">▶ Select</button>
+    <button class="tb-btn" id="btn-con" onclick="setMode('connect')">⊕ Connect</button>
+    <div class="sep"></div>
+    <button class="tb-btn" onclick="addNode()">+ Node</button>
+    <button class="tb-btn" onclick="addImageNode()">🖼 Image</button>
+    <div class="sep"></div>
+    <button class="tb-btn" onclick="undo()">↩</button>
+    <button class="tb-btn" onclick="redo()">↪</button>
+    <div class="sep"></div>
+    <button class="tb-btn" onclick="fitAll()">⊞ Fit</button>
+    <button class="tb-btn" id="btn-grid" onclick="toggleGrid()">⊘ Grid</button>
+    <button class="tb-btn" onclick="toggleThemePanel()">🎨 Theme</button>
+    <div class="spacer"></div>
+    <span id="zoom-disp">100%</span>
+  </div>
+
+  <div id="canvas-wrap">
+    <canvas id="grid-bg"></canvas>
+    <div id="canvas">
+      <div id="canvas-tint"></div>
+      <svg id="conn-svg">
+        <defs>
+          <!-- Multiple arrow markers for different colors -->
+          <marker id="ah-default" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+            <path d="M1 1L11 6L1 11Z" fill="context-fill" stroke="none"/>
+          </marker>
+          <filter id="glow-filter">
+            <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+            <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <g id="conns-g"></g>
+        <!-- Temp connection line -->
+        <path id="temp-line" fill="none" stroke="#00ff88" stroke-width="2.5" stroke-dasharray="8 5" opacity="0" style="pointer-events:none; filter:drop-shadow(0 0 6px rgba(0,255,136,0.8))"/>
+        <circle id="temp-dot" r="5" fill="#00ff88" opacity="0" style="pointer-events:none;"/>
+      </svg>
+      <div id="nodes-layer"></div>
+    </div>
+    <div id="img-drop-overlay">📸 Drop Image Here</div>
+  </div>
+
+  <div id="sheets-bar">
+    <div id="sheets-list" style="display:flex;gap:3px;align-items:center;"></div>
+    <button class="add-sheet" onclick="addSheet()">+ Sheet</button>
+  </div>
+
+  <div id="minimap"><canvas id="mm-canvas"></canvas><div id="mm-vp"></div></div>
+  <div id="ctx-menu"></div>
+  <div id="conn-status">● Connecting — click any port to complete</div>
+
+  <!-- RIGHT PANEL -->
+  <div id="rpanel">
+    <div class="rp-head">Node Style</div>
+    <div class="rp-lbl">Border / Accent Color</div>
+    <div class="swatches" id="sw-grid"></div>
+    <div class="color-picker-row">
+      <input type="color" id="custom-color" value="#e50914" onchange="applyCustomColor(this.value)">
+      <label>Custom color</label>
+    </div>
+    <div class="rp-lbl">Node Background Gradient</div>
+    <div class="grad-row" id="grad-row"></div>
+    <div class="rp-lbl">Text Color</div>
+    <div class="color-picker-row">
+      <input type="color" id="text-color" value="#ffffff" onchange="applyTextColor(this.value)">
+      <label>Text color</label>
+    </div>
+    <div class="rp-lbl">Font</div>
+    <div class="font-row" id="font-row"></div>
+    <div class="rp-lbl">Font Size: <span id="fs-val">13</span>px</div>
+    <input type="range" class="sl" id="fs-sl" min="10" max="26" value="13" oninput="applyFS(this.value)">
+    <div class="rp-section">
+      <div class="rp-head">Connection Style</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;">
+        <button class="fb on" id="cs-solid" onclick="setCS('solid',this)">Solid</button>
+        <button class="fb" id="cs-dashed" onclick="setCS('dashed',this)">Dashed</button>
+        <button class="fb" id="cs-flow" onclick="setCS('flow',this)">Flow</button>
+        <button class="fb" id="cs-particle" onclick="setCS('particle',this)">Pulse</button>
+      </div>
+      <div class="rp-lbl">Arrow Color</div>
+      <div class="color-picker-row">
+        <input type="color" id="arrow-color" value="#e50914" onchange="applyArrowColor(this.value)">
+        <label>Arrow color</label>
+      </div>
+    </div>
+    <div class="rp-section">
+      <div class="rp-head">Image</div>
+      <button class="upload-btn" onclick="triggerImgUpload()">📎 Upload image to node</button>
+      <input type="file" id="node-img-input" accept="image/*" style="display:none" onchange="handleNodeImage(event)">
+    </div>
+  </div>
+
+  <!-- THEME PANEL -->
+  <div id="theme-panel" style="position:absolute;top:58px;right:10px;width:200px;background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:14px;z-index:155;display:none;backdrop-filter:blur(20px);box-shadow:0 8px 32px rgba(0,0,0,0.6);">
+    <div class="rp-head">Canvas Theme</div>
+    <div class="theme-grid" id="theme-grid"></div>
+    <div class="rp-section" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+      <div class="rp-head">Canvas Tint</div>
+      <div class="color-picker-row">
+        <input type="color" id="canvas-tint-color" value="#080810" onchange="applyCanvasTint(this.value)">
+        <label>Tint color</label>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint"></div>
+
+  <!-- Hidden image file input for drag-drop uploads -->
+  <input type="file" id="canvas-img-input" accept="image/*" style="display:none" onchange="handleCanvasImageDrop(event)">
+</div>
+
+<script>
+// ─── CONSTANTS ───
+const BORDER_COLORS = ['#e50914','#4a9eff','#00d68f','#b44aff','#ff6b35','#00d4ff','#ffb300','#ff69b4','#00ff88','#ff4444'];
+const GRADIENTS = [
+  null, // solid (default)
+  'linear-gradient(135deg, rgba(229,9,20,0.25) 0%, rgba(14,14,22,0.96) 100%)',
+  'linear-gradient(135deg, rgba(74,158,255,0.25) 0%, rgba(14,14,22,0.96) 100%)',
+  'linear-gradient(135deg, rgba(180,74,255,0.25) 0%, rgba(14,14,22,0.96) 100%)',
+  'linear-gradient(135deg, rgba(0,214,143,0.25) 0%, rgba(14,14,22,0.96) 100%)',
+  'linear-gradient(135deg, rgba(255,179,0,0.2) 0%, rgba(14,14,22,0.96) 100%)',
+  'linear-gradient(135deg, rgba(255,107,53,0.25) 0%, rgba(14,14,22,0.96) 100%)',
+  'linear-gradient(135deg, #1a0a2e 0%, #0a1428 100%)',
+  'linear-gradient(135deg, #0d1117 0%, #161b22 100%)',
+];
+const GRAD_COLORS = ['⬜','🔴','🔵','🟣','🟢','🟡','🟠','#','◾'];
+const FONTS = ['Inter','Syne','JetBrains Mono','Poppins','Georgia'];
+const NODE_TYPES = ['Idea','Task','Note','Decision','Milestone','Process'];
+const TYPE_COL = {Idea:'#e50914',Task:'#4a9eff',Note:'#00d68f',Decision:'#b44aff',Milestone:'#ffb300',Process:'#ff6b35'};
+const THEMES = [
+  {id:'default',label:'Netflix Red',cls:''},
+  {id:'cyberpunk',label:'Cyberpunk',cls:'theme-cyberpunk'},
+  {id:'neon-blue',label:'Neon Blue',cls:'theme-neon-blue'},
+  {id:'purple-noir',label:'Purple Noir',cls:'theme-purple-noir'},
+  {id:'synthwave',label:'Synthwave',cls:'theme-synthwave'},
+  {id:'minimal-white',label:'Minimal',cls:'theme-minimal-white'},
+];
+
+// ─── STATE ───
+let sheets = [{id:1,name:'Main',nodes:[],connections:[]}];
+let curSheet = 0;
+let nid = 20, cid = 10;
+let mode = 'select';
+let connStyle = 'solid';
+let zoom = 1, panX = 0, panY = 0;
+let panning = false, panStart={x:0,y:0}, panOri={x:0,y:0};
+let dragNode = null, dragOff={x:0,y:0};
+let selNode = null;
+let resNode = null, resStart={};
+let fromPort = null; // {node, side} — set when dragging a port
+let isDraggingPort = false;
+let histStack = [], redoStack2 = [];
+let showGrid = true;
+let curTheme = '';
+let snapTarget = null; // {node, side, el} — the port element currently being snapped to
+
+// ─── DOM REFS ───
+const appEl = document.getElementById('app');
+const wrap = document.getElementById('canvas-wrap');
+const canvasEl = document.getElementById('canvas');
+const svg = document.getElementById('conn-svg');
+const connsG = document.getElementById('conns-g');
+const tempLine = document.getElementById('temp-line');
+const tempDot = document.getElementById('temp-dot');
+const nodesLayer = document.getElementById('nodes-layer');
+const gridBg = document.getElementById('grid-bg');
+const zoomDisp = document.getElementById('zoom-disp');
+const rpanel = document.getElementById('rpanel');
+const hintEl = document.getElementById('hint');
+const mmC = document.getElementById('mm-canvas');
+const mmCtx = mmC.getContext('2d');
+const connStatus = document.getElementById('conn-status');
+
+function NS() { return sheets[curSheet].nodes; }
+function CS() { return sheets[curSheet].connections; }
+
+// ─────────────────────────────────────────────
+// PREMIUM CURSOR SYSTEM
+// ─────────────────────────────────────────────
+const cursorDot = document.getElementById('cursor-dot');
+const cursorRing = document.getElementById('cursor-ring');
+const cursorGlow = document.getElementById('cursor-glow');
+
+let mouseX = 0, mouseY = 0;
+let ringX = 0, ringY = 0;
+let glowX = 0, glowY = 0;
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+document.addEventListener('mousemove', e => {
+  mouseX = e.clientX; mouseY = e.clientY;
+  cursorDot.style.left = mouseX + 'px';
+  cursorDot.style.top  = mouseY + 'px';
+}, { passive: true });
+
+(function animateCursor() {
+  ringX = lerp(ringX, mouseX, 0.12);
+  ringY = lerp(ringY, mouseY, 0.12);
+  glowX = lerp(glowX, mouseX, 0.06);
+  glowY = lerp(glowY, mouseY, 0.06);
+  cursorRing.style.left = ringX + 'px';
+  cursorRing.style.top  = ringY + 'px';
+  cursorGlow.style.left = glowX + 'px';
+  cursorGlow.style.top  = glowY + 'px';
+  requestAnimationFrame(animateCursor);
+})();
+
+// Magnetic effect for ports and buttons
+document.addEventListener('mouseover', e => {
+  const btn = e.target.closest('.tb-btn,.sheet-tab,.fb,.sw,.ctx-i,.theme-btn,.upload-btn');
+  const port = e.target.closest('.port');
+  if (btn || port) document.body.classList.add('hovering');
+  else document.body.classList.remove('hovering');
+});
+
+// ─────────────────────────────────────────────
+// HINTS & STATUS
+// ─────────────────────────────────────────────
+function hint(msg, d=2500) {
+  hintEl.textContent = msg;
+  hintEl.classList.add('show');
+  clearTimeout(hintEl._t);
+  hintEl._t = setTimeout(() => hintEl.classList.remove('show'), d);
+}
+function showConnStatus(msg) {
+  connStatus.textContent = msg;
+  connStatus.classList.add('show');
+}
+function hideConnStatus() {
+  connStatus.classList.remove('show');
+}
+
+// ─────────────────────────────────────────────
+// MODES
+// ─────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn-sel').classList.toggle('active', m === 'select');
+  document.getElementById('btn-con').classList.toggle('active', m === 'connect');
+  if (m === 'connect') {
+    hint('Drag from any port dot to another port to connect', 3500);
+    document.body.classList.add('connecting');
+  }
+  if (m === 'select') {
+    cancelConn();
+    document.body.classList.remove('connecting');
+  }
+}
+
+function cancelConn() {
+  fromPort = null;
+  isDraggingPort = false;
+  hideTempLine();
+  hideConnStatus();
+  clearSnapTarget();
+  // remove active state from all ports
+  nodesLayer.querySelectorAll('.port.port-active').forEach(p => p.classList.remove('port-active'));
+  // remove connecting-source from nodes
+  nodesLayer.querySelectorAll('.connecting-source').forEach(n => n.classList.remove('connecting-source'));
+  document.body.classList.remove('connecting');
+}
+
+// ─────────────────────────────────────────────
+// THEMES
+// ─────────────────────────────────────────────
+function applyTheme(id) {
+  curTheme = id;
+  const theme = THEMES.find(t => t.id === id);
+  THEMES.forEach(t => {
+    if (t.cls) appEl.classList.remove(t.cls);
+  });
+  if (theme && theme.cls) appEl.classList.add(theme.cls);
+  document.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('active-theme', b.dataset.theme === id));
+  drawGrid();
+}
+function toggleThemePanel() {
+  const p = document.getElementById('theme-panel');
+  const rp = document.getElementById('rpanel');
+  rp.style.display = 'none';
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+}
+function applyCanvasTint(color) {
+  const r = parseInt(color.slice(1,3),16);
+  const g = parseInt(color.slice(3,5),16);
+  const b = parseInt(color.slice(5,7),16);
+  document.getElementById('canvas-tint').style.background = `rgba(${r},${g},${b},0.12)`;
+}
+function buildThemeGrid() {
+  const grid = document.getElementById('theme-grid');
+  grid.innerHTML = '';
+  THEMES.forEach(t => {
+    const btn = document.createElement('button');
+    btn.className = 'theme-btn' + (t.id === curTheme ? ' active-theme' : '');
+    btn.dataset.theme = t.id;
+    btn.textContent = t.label;
+    btn.onclick = () => applyTheme(t.id);
+    grid.appendChild(btn);
+  });
+}
+
+// ─────────────────────────────────────────────
+// TRANSFORM & GRID
+// ─────────────────────────────────────────────
+function applyTransform() {
+  canvasEl.style.transform = `translate(${panX}px,${panY}px) scale(${zoom})`;
+  canvasEl.style.transformOrigin = '0 0';
+  zoomDisp.textContent = Math.round(zoom * 100) + '%';
+  drawGrid(); updateMM();
+}
+function drawGrid() {
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  gridBg.width = w; gridBg.height = h;
+  if (!showGrid) { gridBg.getContext('2d').clearRect(0,0,w,h); return; }
+  const ctx = gridBg.getContext('2d');
+  ctx.clearRect(0,0,w,h);
+  const minor = 24*zoom, major = 120*zoom;
+  const ox = panX % minor, oy = panY % minor;
+  ctx.strokeStyle = 'rgba(255,255,255,0.035)'; ctx.lineWidth = 0.5;
+  for (let x=ox;x<w;x+=minor){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for (let y=oy;y<h;y+=minor){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+  const mox = panX % major, moy = panY % major;
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 1;
+  for (let x=mox;x<w;x+=major){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();}
+  for (let y=moy;y<h;y+=major){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
+}
+function toggleGrid() {
+  showGrid = !showGrid;
+  document.getElementById('btn-grid').classList.toggle('active', showGrid);
+  drawGrid();
+}
+
+// ─────────────────────────────────────────────
+// MINIMAP
+// ─────────────────────────────────────────────
+function updateMM() {
+  const W=120,H=75;
+  mmC.width=W*2; mmC.height=H*2;
+  mmCtx.scale(2,2);
+  mmCtx.clearRect(0,0,W,H);
+  const ns=NS(); if(!ns.length){return;}
+  let mx=Infinity,my=Infinity,mxX=-Infinity,mxY=-Infinity;
+  ns.forEach(n=>{mx=Math.min(mx,n.x);my=Math.min(my,n.y);mxX=Math.max(mxX,n.x+(n.w||150));mxY=Math.max(mxY,n.y+(n.h||60));});
+  const pad=30, rw=mxX-mx+pad*2, rh=mxY-my+pad*2;
+  const sc=Math.min(W/rw,H/rh,1);
+  ns.forEach(n=>{
+    const nx=(n.x-mx+pad)*sc,ny=(n.y-my+pad)*sc,nw=(n.w||150)*sc,nh=(n.h||60)*sc;
+    mmCtx.fillStyle=n.bc||'#e50914'; mmCtx.globalAlpha=0.75;
+    mmCtx.beginPath(); if(mmCtx.roundRect) mmCtx.roundRect(nx,ny,Math.max(nw,5),Math.max(nh,4),2); else mmCtx.rect(nx,ny,Math.max(nw,5),Math.max(nh,4));
+    mmCtx.fill();
+  });
+  mmCtx.globalAlpha=1;
+  const vx=(-panX/zoom-mx+pad)*sc,vy=(-panY/zoom-my+pad)*sc;
+  const vw=wrap.clientWidth/zoom*sc,vh=wrap.clientHeight/zoom*sc;
+  const mmvp=document.getElementById('mm-vp');
+  mmvp.style.left=Math.max(0,vx)+'px'; mmvp.style.top=Math.max(0,vy)+'px';
+  mmvp.style.width=Math.min(vw,W)+'px'; mmvp.style.height=Math.min(vh,H)+'px';
+}
+
+// ─────────────────────────────────────────────
+// UNDO / REDO
+// ─────────────────────────────────────────────
+function saveH() {
+  histStack.push(JSON.stringify(sheets));
+  if (histStack.length > 80) histStack.shift();
+  redoStack2 = [];
+}
+function undo() { if(!histStack.length) return; redoStack2.push(JSON.stringify(sheets)); sheets=JSON.parse(histStack.pop()); renderAll(); hint('↩ Undo'); }
+function redo() { if(!redoStack2.length) return; histStack.push(JSON.stringify(sheets)); sheets=JSON.parse(redoStack2.pop()); renderAll(); hint('↪ Redo'); }
+
+// ─────────────────────────────────────────────
+// PORT POSITIONS
+// ─────────────────────────────────────────────
+function getPortPos(n, side) {
+  const w = n.w || 150, h = n.h || 60;
+  if (side==='r') return {x: n.x+w, y: n.y+h/2};
+  if (side==='l') return {x: n.x,   y: n.y+h/2};
+  if (side==='t') return {x: n.x+w/2, y: n.y};
+  if (side==='b') return {x: n.x+w/2, y: n.y+h};
+  return {x: n.x+w, y: n.y+h/2};
+}
+
+// ─────────────────────────────────────────────
+// BEZIER PATH
+// ─────────────────────────────────────────────
+function curvePath(x1,y1,x2,y2,fromSide,toSide) {
+  const dx=x2-x1, dy=y2-y1;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  const str=Math.max(70, dist*0.5);
+  let c1x=x1,c1y=y1,c2x=x2,c2y=y2;
+  if(fromSide==='r')  {c1x=x1+str;c1y=y1;}
+  else if(fromSide==='l') {c1x=x1-str;c1y=y1;}
+  else if(fromSide==='b') {c1x=x1;c1y=y1+str;}
+  else if(fromSide==='t') {c1x=x1;c1y=y1-str;}
+  if(toSide==='l')    {c2x=x2-str;c2y=y2;}
+  else if(toSide==='r')   {c2x=x2+str;c2y=y2;}
+  else if(toSide==='t')   {c2x=x2;c2y=y2-str;}
+  else if(toSide==='b')   {c2x=x2;c2y=y2+str;}
+  return `M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}`;
+}
+
+// ─────────────────────────────────────────────
+// ARROW MARKERS — create per-color for glow
+// ─────────────────────────────────────────────
+const markerCache = {};
+function getOrCreateMarker(color) {
+  const safe = color.replace('#','');
+  if (markerCache[safe]) return 'url(#ah-' + safe + ')';
+  const defs = svg.querySelector('defs');
+  const marker = document.createElementNS('http://www.w3.org/2000/svg','marker');
+  marker.setAttribute('id','ah-'+safe);
+  marker.setAttribute('viewBox','0 0 12 12');
+  marker.setAttribute('refX','10');
+  marker.setAttribute('refY','6');
+  marker.setAttribute('markerWidth','7');
+  marker.setAttribute('markerHeight','7');
+  marker.setAttribute('orient','auto-start-reverse');
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d','M1 1L11 6L1 11Z');
+  path.setAttribute('fill', color);
+  marker.appendChild(path);
+  defs.appendChild(marker);
+  markerCache[safe] = true;
+  return 'url(#ah-' + safe + ')';
+}
+
+// ─────────────────────────────────────────────
+// RENDER CONNECTIONS
+// ─────────────────────────────────────────────
+function renderConns() {
+  connsG.innerHTML = '';
+  CS().forEach(c => {
+    const fn = NS().find(n => n.id === c.from);
+    const tn = NS().find(n => n.id === c.to);
+    if (!fn || !tn) return;
+    const fp = getPortPos(fn, c.fromSide||'r');
+    const tp = getPortPos(tn, c.toSide||'l');
+    const d = curvePath(fp.x,fp.y,tp.x,tp.y,c.fromSide||'r',c.toSide||'l');
+    const color = c.color || fn.bc || '#e50914';
+    const markerRef = getOrCreateMarker(color);
+
+    // glow path
+    const glow = document.createElementNS('http://www.w3.org/2000/svg','path');
+    glow.setAttribute('fill','none'); glow.setAttribute('d',d);
+    glow.setAttribute('stroke',color); glow.setAttribute('stroke-width','6');
+    glow.setAttribute('stroke-linecap','round'); glow.setAttribute('opacity','0.2');
+    connsG.appendChild(glow);
+
+    // main path
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('fill','none'); path.setAttribute('d',d);
+    path.setAttribute('stroke',color); path.setAttribute('stroke-width','2.5');
+    path.setAttribute('stroke-linecap','round');
+    path.setAttribute('marker-end', markerRef);
+    if (c.style==='dashed')   { path.setAttribute('stroke-dasharray','9 6'); }
+    if (c.style==='flow')     { path.setAttribute('stroke-dasharray','10 5'); path.classList.add('conn-flow'); }
+    if (c.style==='particle') { path.setAttribute('stroke-dasharray','3 14'); path.classList.add('conn-particle'); }
+    path.style.cursor = 'pointer';
+    path.setAttribute('data-cid', c.id);
+    path.addEventListener('contextmenu', e => { e.preventDefault(); showConnMenu(c.id,e.clientX,e.clientY); });
+    connsG.appendChild(path);
+
+    // thick invisible hit area
+    const hit = document.createElementNS('http://www.w3.org/2000/svg','path');
+    hit.setAttribute('fill','none'); hit.setAttribute('d',d);
+    hit.setAttribute('stroke','transparent'); hit.setAttribute('stroke-width','14');
+    hit.style.cursor = 'pointer';
+    hit.addEventListener('contextmenu', e => { e.preventDefault(); showConnMenu(c.id,e.clientX,e.clientY); });
+    connsG.appendChild(hit);
+  });
+}
+
+// ─────────────────────────────────────────────
+// TEMP CONNECTION LINE
+// ─────────────────────────────────────────────
+function showTempLine(x1,y1,x2,y2,fromSide) {
+  const guessToSide = guessIncomingSide(x1,y1,x2,y2,fromSide);
+  const d = curvePath(x1,y1,x2,y2,fromSide||'r',guessToSide);
+  tempLine.setAttribute('d',d);
+  tempLine.setAttribute('opacity','0.85');
+  tempDot.setAttribute('cx',x2);
+  tempDot.setAttribute('cy',y2);
+  tempDot.setAttribute('opacity','1');
+}
+function hideTempLine() {
+  tempLine.setAttribute('opacity','0');
+  tempDot.setAttribute('opacity','0');
+}
+function guessIncomingSide(x1,y1,x2,y2,fromSide) {
+  const dx=x2-x1, dy=y2-y1;
+  if(fromSide==='r') return 'l';
+  if(fromSide==='l') return 'r';
+  if(fromSide==='b') return 't';
+  if(fromSide==='t') return 'b';
+  if(Math.abs(dx)>Math.abs(dy)) return dx>0?'l':'r';
+  return dy>0?'t':'b';
+}
+
+// ─────────────────────────────────────────────
+// SNAP TARGET DETECTION
+// ─────────────────────────────────────────────
+function clearSnapTarget() {
+  if (snapTarget) {
+    snapTarget.el.classList.remove('snap-target');
+    snapTarget = null;
+  }
+}
+function findSnapTarget(mx, my) {
+  // mx, my are in canvas coordinates
+  let best = null, bestDist = 40; // snap radius in canvas px
+  NS().forEach(n => {
+    if (fromPort && n.id === fromPort.node.id) return;
+    ['r','l','t','b'].forEach(side => {
+      const pp = getPortPos(n, side);
+      const dist = Math.hypot(pp.x - mx, pp.y - my);
+      if (dist < bestDist) {
+        bestDist = dist;
+        const el = document.querySelector(`#n${n.id} .port-${side}`);
+        best = { node: n, side, el, pos: pp };
+      }
+    });
+  });
+  return best;
+}
+
+// ─────────────────────────────────────────────
+// CONNECTION LOGIC — DRAG-TO-CONNECT (fixed)
+// ─────────────────────────────────────────────
+function startConnFromPort(n, side, e) {
+  e.stopPropagation(); e.preventDefault();
+  fromPort = { node: n, side };
+  isDraggingPort = true;
+  setMode('connect');
+  // Highlight source port
+  const srcPort = document.querySelector(`#n${n.id} .port-${side}`);
+  if (srcPort) srcPort.classList.add('port-active');
+  const srcNode = document.getElementById('n'+n.id);
+  if (srcNode) srcNode.classList.add('connecting-source');
+  showConnStatus('● Drag to any port to connect — ESC to cancel');
+}
+
+function completeConnection(toNode, toSide) {
+  if (!fromPort) return;
+  if (toNode.id === fromPort.node.id) { cancelConn(); return; }
+  const dup = CS().find(c=>c.from===fromPort.node.id&&c.to===toNode.id&&c.fromSide===fromPort.side&&c.toSide===toSide);
+  if (!dup) {
+    saveH();
+    CS().push({
+      id: cid++,
+      from: fromPort.node.id, to: toNode.id,
+      fromSide: fromPort.side, toSide: toSide,
+      color: fromPort.node.bc || '#e50914',
+      style: connStyle
+    });
+    renderConns();
+    hint('✓ Connected!', 1800);
+  }
+  cancelConn();
+}
+
+// ─────────────────────────────────────────────
+// NODE RENDERING
+// ─────────────────────────────────────────────
+function renderNode(n) {
+  let el = document.getElementById('n'+n.id);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'node-el'; el.id = 'n'+n.id;
+    el.style.animation = 'nodeIn 0.28s cubic-bezier(0.34,1.56,0.64,1) forwards';
+
+    // Image area (hidden by default)
+    const imgWrap = document.createElement('div');
+    imgWrap.className = 'n-img-wrap'; imgWrap.dataset.role = 'imgwrap';
+    imgWrap.style.display = 'none';
+    const img = document.createElement('img');
+    img.dataset.role = 'img';
+    const rmBtn = document.createElement('button');
+    rmBtn.className = 'rm-img'; rmBtn.textContent = '✕';
+    rmBtn.addEventListener('mousedown', e => e.stopPropagation());
+    rmBtn.addEventListener('click', e => { e.stopPropagation(); n.img = null; renderNode(n); });
+    imgWrap.appendChild(img); imgWrap.appendChild(rmBtn);
+    el.appendChild(imgWrap);
+
+    // Badge
+    const badge = document.createElement('div');
+    badge.className = 'n-badge'; badge.dataset.role = 'badge';
+    el.appendChild(badge);
+
+    // Text
+    const txt = document.createElement('div');
+    txt.className = 'n-text'; txt.contentEditable = 'true'; txt.dataset.role = 'text';
+    txt.addEventListener('input', () => { n.text = txt.textContent; n.h = el.offsetHeight; updateMM(); renderConns(); });
+    txt.addEventListener('mousedown', e => e.stopPropagation());
+    txt.addEventListener('keydown', e => e.stopPropagation());
+    el.appendChild(txt);
+
+    // Resize handle
+    const rh = document.createElement('div');
+    rh.className = 'resize-h';
+    rh.addEventListener('mousedown', e => { e.stopPropagation(); e.preventDefault(); startResize(n,el,e); });
+    el.appendChild(rh);
+
+    // 4 ports — drag-to-connect
+    ['r','l','t','b'].forEach(side => {
+      const p = document.createElement('div');
+      p.className = 'port port-' + side;
+      p.dataset.side = side;
+      // DRAG starts connection
+      p.addEventListener('mousedown', e => startConnFromPort(n, side, e));
+      // MOUSEUP on port completes connection
+      p.addEventListener('mouseup', e => {
+        e.stopPropagation();
+        if (fromPort && fromPort.node.id !== n.id) {
+          completeConnection(n, side);
+        }
+      });
+      el.appendChild(p);
+    });
+
+    // Node drag
+    el.addEventListener('mousedown', e => {
+      if (e.target.classList.contains('port')) return;
+      if (e.target.classList.contains('resize-h')) return;
+      if (e.target.contentEditable === 'true') return;
+      if (isDraggingPort) return;
+      startDrag(n, el, e);
+    });
+    el.addEventListener('click', e => { if (mode==='select') selectNode(n); });
+    el.addEventListener('contextmenu', e => { e.preventDefault(); selectNode(n); showNodeMenu(n,e.clientX,e.clientY); });
+
+    nodesLayer.appendChild(el);
+  }
+
+  // Update element properties
+  el.style.left = n.x + 'px'; el.style.top = n.y + 'px';
+  el.style.width = n.w + 'px';
+  el.style.borderColor = n.bc;
+  el.style.boxShadow = `0 0 18px ${n.bc}30`;
+  el.style.fontFamily = n.font || 'Inter';
+  if (n.gradient) el.style.background = n.gradient;
+  else el.style.background = 'var(--node-bg)';
+
+  // Image
+  const imgWrap = el.querySelector('[data-role=imgwrap]');
+  const imgEl = el.querySelector('[data-role=img]');
+  if (n.img) {
+    imgWrap.style.display = 'block';
+    if (imgEl.src !== n.img) imgEl.src = n.img;
+    imgEl.style.maxHeight = (n.imgH || 120) + 'px';
+  } else {
+    imgWrap.style.display = 'none';
+  }
+
+  const badge = el.querySelector('[data-role=badge]');
+  badge.textContent = n.type; badge.style.color = n.bc;
+
+  const txt = el.querySelector('[data-role=text]');
+  if (txt && !txt.matches(':focus') && txt.textContent !== n.text) txt.textContent = n.text || '';
+  txt.style.fontSize = (n.fs || 13) + 'px';
+  if (n.textColor) txt.style.color = n.textColor;
+  else txt.style.color = '';
+
+  el.classList.toggle('selected', selNode && selNode.id === n.id);
+}
+
+function renderAll() {
+  nodesLayer.innerHTML = '';
+  NS().forEach(n => renderNode(n));
+  renderConns(); renderSheets(); updateMM();
+}
+
+// ─────────────────────────────────────────────
+// NODE SELECTION & PANEL
+// ─────────────────────────────────────────────
+function selectNode(n) {
+  selNode = n;
+  nodesLayer.querySelectorAll('.node-el').forEach(e => e.classList.remove('selected'));
+  if (n) {
+    document.getElementById('n'+n.id)?.classList.add('selected');
+    openRPanel(n);
+    document.getElementById('theme-panel').style.display = 'none';
+  } else {
+    rpanel.style.display = 'none';
+  }
+}
+
+function openRPanel(n) {
+  rpanel.style.display = 'block';
+  // Swatches
+  const sg = document.getElementById('sw-grid'); sg.innerHTML = '';
+  BORDER_COLORS.forEach(c => {
+    const s = document.createElement('div');
+    s.className = 'sw' + (c===n.bc?' active':'');
+    s.style.background = c;
+    s.onclick = () => { saveH(); n.bc=c; renderNode(n); renderConns(); openRPanel(n); };
+    sg.appendChild(s);
+  });
+  document.getElementById('custom-color').value = n.bc || '#e50914';
+  // Gradients
+  const gr = document.getElementById('grad-row'); gr.innerHTML = '';
+  GRADIENTS.forEach((g,i) => {
+    const s = document.createElement('div');
+    s.className = 'grad-swatch' + (n.gradient===g?' active':'');
+    s.style.background = g || 'var(--node-bg)';
+    s.style.border = !g ? '2px solid rgba(255,255,255,0.1)' : '';
+    s.title = i===0?'Default':('Gradient '+i);
+    s.textContent = !g ? '○' : '';
+    s.style.textAlign='center'; s.style.lineHeight='24px'; s.style.color='rgba(255,255,255,0.4)'; s.style.fontSize='12px';
+    s.onclick = () => { saveH(); n.gradient=g||null; renderNode(n); openRPanel(n); };
+    gr.appendChild(s);
+  });
+  // Text color
+  document.getElementById('text-color').value = n.textColor || '#ffffff';
+  // Font
+  const fr = document.getElementById('font-row'); fr.innerHTML = '';
+  FONTS.forEach(f => {
+    const b = document.createElement('button');
+    b.className = 'fb' + (f===n.font?' on':'');
+    b.textContent = f.split(' ')[0]; b.style.fontFamily = f;
+    b.onclick = () => { saveH(); n.font=f; renderNode(n); openRPanel(n); };
+    fr.appendChild(b);
+  });
+  document.getElementById('fs-sl').value = n.fs || 13;
+  document.getElementById('fs-val').textContent = n.fs || 13;
+  // Arrow color
+  document.getElementById('arrow-color').value = n.bc || '#e50914';
+}
+
+function applyFS(v) { document.getElementById('fs-val').textContent=v; if(selNode){saveH();selNode.fs=parseInt(v);renderNode(selNode);} }
+function applyCustomColor(v) { if(selNode){saveH();selNode.bc=v;renderNode(selNode);renderConns();} }
+function applyTextColor(v) { if(selNode){saveH();selNode.textColor=v;renderNode(selNode);} }
+function applyArrowColor(v) {
+  if (!selNode) return;
+  saveH();
+  CS().filter(c => c.from===selNode.id||c.to===selNode.id).forEach(c => c.color=v);
+  renderConns();
+}
+function setCS(s, btn) {
+  connStyle = s;
+  document.querySelectorAll('#rpanel .fb').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+}
+
+// ─────────────────────────────────────────────
+// CONNECTION MENU
+// ─────────────────────────────────────────────
+function showConnMenu(connId, cx, cy) {
+  const m = document.getElementById('ctx-menu');
+  m.innerHTML = `
+    <div class="ctx-head">Connection</div>
+    <div class="ctx-i" onclick="setConnStyleById(${connId},'solid');hideCtx()">─ Solid</div>
+    <div class="ctx-i" onclick="setConnStyleById(${connId},'dashed');hideCtx()">╌ Dashed</div>
+    <div class="ctx-i" onclick="setConnStyleById(${connId},'flow');hideCtx()">▶ Flow</div>
+    <div class="ctx-i" onclick="setConnStyleById(${connId},'particle');hideCtx()">✦ Pulse</div>
+    <div class="ctx-sep"></div>
+    <div class="ctx-i danger" onclick="deleteConn(${connId});hideCtx()">✕ Delete</div>
+  `;
+  m.style.display='block'; m.style.left=cx+'px'; m.style.top=cy+'px';
+}
+function setConnStyleById(connId, s) { saveH(); const c=CS().find(c=>c.id===connId); if(c){c.style=s;renderConns();} }
+function deleteConn(connId) { saveH(); sheets[curSheet].connections=CS().filter(c=>c.id!==connId); renderConns(); }
+function hideCtx() { document.getElementById('ctx-menu').style.display='none'; }
+
+// ─────────────────────────────────────────────
+// NODE MENU
+// ─────────────────────────────────────────────
+function showNodeMenu(n,cx,cy){
+  const m=document.getElementById('ctx-menu');
+  const tOpts=NODE_TYPES.map(t=>`<div class="ctx-i" onclick="changeType(${n.id},'${t}');hideCtx()">${t}</div>`).join('');
+  m.innerHTML=`<div class="ctx-head">Type</div>${tOpts}<div class="ctx-sep"></div><div class="ctx-i" onclick="addImageToNode(${n.id});hideCtx()">🖼 Add image</div><div class="ctx-i" onclick="dupNode(${n.id});hideCtx()">⧉ Duplicate</div><div class="ctx-i danger" onclick="delNode(${n.id});hideCtx()">✕ Delete</div>`;
+  m.style.display='block'; m.style.left=cx+'px'; m.style.top=cy+'px';
+}
+
+// ─────────────────────────────────────────────
+// DRAG / RESIZE
+// ─────────────────────────────────────────────
+function startDrag(n, el, e) {
+  e.preventDefault(); selectNode(n); dragNode=n;
+  el.classList.add('dragging');
+  const rect=el.getBoundingClientRect();
+  dragOff={x:(e.clientX-rect.left)/zoom, y:(e.clientY-rect.top)/zoom};
+  document.body.classList.add('dragging');
+}
+function startResize(n, el, e) {
+  resNode=n; resStart={mx:e.clientX,my:e.clientY,w:n.w,h:n.h};
+  document.body.classList.add('resizing');
+}
+
+// ─────────────────────────────────────────────
+// ADD / DUPLICATE / DELETE NODES
+// ─────────────────────────────────────────────
+function addNode(x,y,text,type) {
+  saveH();
+  const cx = x!==undefined?x:(wrap.clientWidth/2-panX)/zoom;
+  const cy = y!==undefined?y:(wrap.clientHeight/2-panY)/zoom;
+  const t = type || NODE_TYPES[Math.floor(Math.random()*NODE_TYPES.length)];
+  const n = {id:nid++,x:cx-75,y:cy-30,w:160,h:62,text:text||'New '+t,type:t,bc:TYPE_COL[t]||'#e50914',font:'Inter',fs:13};
+  NS().push(n); renderNode(n); updateMM(); renderConns();
+}
+function addImageNode() {
+  const input = document.createElement('input');
+  input.type='file'; input.accept='image/*';
+  input.onchange = e => {
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      saveH();
+      const cx = (wrap.clientWidth/2-panX)/zoom;
+      const cy = (wrap.clientHeight/2-panY)/zoom;
+      const n = {id:nid++,x:cx-90,y:cy-70,w:200,h:60,text:'',type:'Note',bc:'#4a9eff',font:'Inter',fs:13,img:ev.target.result,imgH:140};
+      NS().push(n); renderNode(n); updateMM(); renderConns();
+    };
+    reader.readAsDataURL(file);
+  };
+  input.click();
+}
+function addImageToNode(nodeId) {
+  const input = document.createElement('input');
+  input.type='file'; input.accept='image/*';
+  input.onchange = e => {
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const n = NS().find(n => n.id===nodeId); if(!n) return;
+      saveH(); n.img = ev.target.result; n.imgH=120; renderNode(n); updateMM();
+    };
+    reader.readAsDataURL(file);
+  };
+  input.click();
+}
+function triggerImgUpload() { document.getElementById('node-img-input').click(); }
+function handleNodeImage(e) {
+  const file = e.target.files[0]; if(!file || !selNode) return;
+  const reader = new FileReader();
+  reader.onload = ev => { saveH(); selNode.img=ev.target.result; selNode.imgH=120; renderNode(selNode); updateMM(); };
+  reader.readAsDataURL(file);
+}
+function handleCanvasImageDrop(e) {
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    saveH();
+    const cx = (wrap.clientWidth/2-panX)/zoom;
+    const cy = (wrap.clientHeight/2-panY)/zoom;
+    const n = {id:nid++,x:cx-100,y:cy-80,w:220,h:60,text:'',type:'Note',bc:'#00d4ff',font:'Inter',fs:13,img:ev.target.result,imgH:150};
+    NS().push(n); renderNode(n); updateMM(); renderConns();
+  };
+  reader.readAsDataURL(file);
+}
+
+function dupNode(id) {
+  saveH(); const n=NS().find(n=>n.id===id); if(!n) return;
+  const c={...n,id:nid++,x:n.x+28,y:n.y+28};
+  NS().push(c); renderNode(c); updateMM();
+}
+function delNode(id) {
+  saveH();
+  sheets[curSheet].nodes=NS().filter(n=>n.id!==id);
+  sheets[curSheet].connections=CS().filter(c=>c.from!==id&&c.to!==id);
+  document.getElementById('n'+id)?.remove();
+  renderConns(); updateMM();
+  if(selNode&&selNode.id===id){selNode=null;rpanel.style.display='none';}
+}
+function changeType(id,t) { saveH(); const n=NS().find(n=>n.id===id); if(n){n.type=t;n.bc=TYPE_COL[t]||'#e50914';renderAll();} }
+
+function fitAll() {
+  const ns=NS(); if(!ns.length){panX=0;panY=0;zoom=1;applyTransform();return;}
+  let mx=Infinity,my=Infinity,mxX=-Infinity,mxY=-Infinity;
+  ns.forEach(n=>{mx=Math.min(mx,n.x);my=Math.min(my,n.y);mxX=Math.max(mxX,n.x+(n.w||150));mxY=Math.max(mxY,n.y+(n.h||60));});
+  const W=wrap.clientWidth,H=wrap.clientHeight;
+  const z=Math.min((W-80)/(mxX-mx),(H-80)/(mxY-my),1.5);
+  zoom=Math.max(0.2,z);
+  panX=W/2-((mx+(mxX-mx)/2)*zoom);
+  panY=H/2-((my+(mxY-my)/2)*zoom);
+  applyTransform();
+}
+
+// ─────────────────────────────────────────────
+// SHEETS
+// ─────────────────────────────────────────────
+function addSheet(){saveH();sheets.push({id:Date.now(),name:'Sheet '+(sheets.length+1),nodes:[],connections:[]});switchSheet(sheets.length-1);}
+function switchSheet(i){curSheet=i;selNode=null;rpanel.style.display='none';cancelConn();panX=0;panY=0;zoom=1;renderAll();applyTransform();}
+function renderSheets(){
+  const list=document.getElementById('sheets-list'); list.innerHTML='';
+  sheets.forEach((s,i)=>{
+    const tab=document.createElement('div'); tab.className='sheet-tab'+(i===curSheet?' active':'');
+    const nm=document.createElement('span'); nm.textContent=s.name;
+    nm.addEventListener('dblclick',e=>{
+      const inp=document.createElement('input');
+      inp.value=s.name; inp.style.cssText='background:transparent;border:none;color:inherit;font-size:11px;outline:none;width:70px';
+      tab.replaceChild(inp,nm); inp.focus(); inp.select();
+      inp.onblur=()=>{s.name=inp.value||s.name;renderSheets();};
+      inp.onkeydown=e=>{if(e.key==='Enter')inp.blur();};
+      e.stopPropagation();
+    });
+    tab.appendChild(nm);
+    if(sheets.length>1){
+      const d=document.createElement('span'); d.className='del-s'; d.textContent=' ✕';
+      d.onclick=e=>{e.stopPropagation();saveH();sheets.splice(i,1);if(curSheet>=sheets.length)curSheet=sheets.length-1;renderAll();renderSheets();};
+      tab.appendChild(d);
+    }
+    tab.onclick=()=>switchSheet(i);
+    list.appendChild(tab);
+  });
+}
+
+// ─────────────────────────────────────────────
+// GLOBAL MOUSE EVENTS — THE KEY SECTION
+// ─────────────────────────────────────────────
+wrap.addEventListener('mousedown', e => {
+  if (e.button===1 || (e.altKey&&e.button===0)) {
+    panning=true; panStart={x:e.clientX,y:e.clientY}; panOri={x:panX,y:panY};
+    e.preventDefault(); return;
+  }
+  if (isDraggingPort) return; // handled by port mousedown
+  if (e.target===wrap||e.target===canvasEl||e.target===gridBg) {
+    if (mode==='select') selectNode(null);
+  }
+});
+
+wrap.addEventListener('mousemove', e => {
+  if (panning) {
+    panX=panOri.x+(e.clientX-panStart.x); panY=panOri.y+(e.clientY-panStart.y);
+    applyTransform(); return;
+  }
+  if (dragNode) {
+    const wr=wrap.getBoundingClientRect();
+    dragNode.x=(e.clientX-wr.left-panX)/zoom-dragOff.x;
+    dragNode.y=(e.clientY-wr.top-panY)/zoom-dragOff.y;
+    const el=document.getElementById('n'+dragNode.id);
+    if(el){el.style.left=dragNode.x+'px';el.style.top=dragNode.y+'px';}
+    renderConns(); updateMM(); return;
+  }
+  if (resNode) {
+    const dx=(e.clientX-resStart.mx)/zoom, dy=(e.clientY-resStart.my)/zoom;
+    resNode.w=Math.max(110,resStart.w+dx); resNode.h=Math.max(48,resStart.h+dy);
+    const el=document.getElementById('n'+resNode.id);
+    if(el) el.style.width=resNode.w+'px';
+    renderConns(); updateMM(); return;
+  }
+  if (isDraggingPort && fromPort) {
+    const wr=wrap.getBoundingClientRect();
+    const mx=(e.clientX-wr.left-panX)/zoom;
+    const my=(e.clientY-wr.top-panY)/zoom;
+    const fp=getPortPos(fromPort.node, fromPort.side);
+    showTempLine(fp.x,fp.y,mx,my,fromPort.side);
+
+    // Snap detection
+    clearSnapTarget();
+    const snap = findSnapTarget(mx, my);
+    if (snap && snap.el) {
+      snap.el.classList.add('snap-target');
+      snapTarget = snap;
+    }
+  }
+}, { passive: true });
+
+// Global mouseup — this is how drag-to-connect finalises
+document.addEventListener('mouseup', e => {
+  document.body.classList.remove('dragging','resizing');
+  if (dragNode) {
+    saveH();
+    dragNode = null;
+    nodesLayer.querySelectorAll('.dragging').forEach(el=>el.classList.remove('dragging'));
+  }
+  if (resNode) { saveH(); resNode=null; }
+  if (panning) { panning=false; }
+
+  if (isDraggingPort && fromPort) {
+    // Check if we released on snap target
+    if (snapTarget) {
+      completeConnection(snapTarget.node, snapTarget.side);
+    } else {
+      // Check if mouse released on a port element
+      const portEl = e.target.closest('.port');
+      if (portEl) {
+        const nodeEl = portEl.closest('.node-el');
+        if (nodeEl) {
+          const toId = parseInt(nodeEl.id.replace('n',''));
+          const toNode = NS().find(n=>n.id===toId);
+          const toSide = portEl.dataset.side;
+          if (toNode) completeConnection(toNode, toSide);
+          else cancelConn();
+        } else cancelConn();
+      } else {
+        cancelConn();
+      }
+    }
+  }
+});
+
+wrap.addEventListener('wheel', e => {
+  e.preventDefault();
+  const wr=wrap.getBoundingClientRect();
+  const mx=e.clientX-wr.left, my=e.clientY-wr.top;
+  const f=e.deltaY<0?1.12:0.89;
+  const nz=Math.max(0.15,Math.min(4,zoom*f));
+  panX=mx-(mx-panX)*nz/zoom; panY=my-(my-panY)*nz/zoom;
+  zoom=nz; applyTransform();
+},{passive:false});
+
+wrap.addEventListener('dblclick', e => {
+  if(e.target===wrap||e.target===canvasEl||e.target===gridBg||e.target===svg||e.target.id==='canvas-tint'){
+    const wr=wrap.getBoundingClientRect();
+    addNode((e.clientX-wr.left-panX)/zoom,(e.clientY-wr.top-panY)/zoom);
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if(e.target.contentEditable==='true') return;
+  if(e.key==='n'||e.key==='N') addNode();
+  if(e.key==='v'||e.key==='V') setMode('select');
+  if(e.key==='c'&&!e.ctrlKey) setMode('connect');
+  if(e.key==='f'||e.key==='F') fitAll();
+  if(e.ctrlKey&&(e.key==='z'||e.key==='Z')){e.preventDefault();undo();}
+  if(e.ctrlKey&&(e.key==='y'||e.key==='Y')){e.preventDefault();redo();}
+  if(e.key==='Delete'&&selNode) delNode(selNode.id);
+  if(e.key==='Escape'){cancelConn();setMode('select');}
+  if(e.ctrlKey&&(e.key==='d'||e.key==='D')&&selNode){e.preventDefault();dupNode(selNode.id);}
+});
+
+document.addEventListener('click', e=>{if(!e.target.closest('#ctx-menu'))hideCtx();});
+
+// ─────────────────────────────────────────────
+// DRAG-DROP IMAGES ONTO CANVAS
+// ─────────────────────────────────────────────
+const imgDropOverlay = document.getElementById('img-drop-overlay');
+wrap.addEventListener('dragover', e => {
+  e.preventDefault();
+  if(e.dataTransfer.types.includes('Files')) imgDropOverlay.classList.add('active');
+});
+wrap.addEventListener('dragleave', () => imgDropOverlay.classList.remove('active'));
+wrap.addEventListener('drop', e => {
+  e.preventDefault();
+  imgDropOverlay.classList.remove('active');
+  const file = Array.from(e.dataTransfer.files).find(f=>f.type.startsWith('image/'));
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const wr=wrap.getBoundingClientRect();
+    const cx=(e.clientX-wr.left-panX)/zoom;
+    const cy=(e.clientY-wr.top-panY)/zoom;
+    saveH();
+    const n={id:nid++,x:cx-110,y:cy-80,w:220,h:60,text:'',type:'Note',bc:'#00d4ff',font:'Inter',fs:13,img:ev.target.result,imgH:150};
+    NS().push(n); renderNode(n); updateMM(); renderConns();
+  };
+  reader.readAsDataURL(file);
+});
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+function init() {
+  buildThemeGrid();
+
+  const sn = [
+    {id:1,x:80,y:100,w:160,h:62,text:'Project Vision',type:'Milestone',bc:'#ffb300',font:'Syne',fs:15},
+    {id:2,x:330,y:50,w:150,h:62,text:'Research',type:'Task',bc:'#4a9eff',font:'Inter',fs:13},
+    {id:3,x:330,y:175,w:150,h:62,text:'Design Sprint',type:'Process',bc:'#ff6b35',font:'Inter',fs:13},
+    {id:4,x:570,y:80,w:150,h:62,text:'Key Insight',type:'Idea',bc:'#e50914',font:'Syne',fs:13},
+    {id:5,x:570,y:210,w:150,h:62,text:'Go / No Go?',type:'Decision',bc:'#b44aff',font:'Inter',fs:13},
+    {id:6,x:400,y:320,w:150,h:62,text:'Ship It! 🚀',type:'Milestone',bc:'#00d68f',font:'Syne',fs:14},
+  ];
+  const sc = [
+    {id:1,from:1,to:2,fromSide:'r',toSide:'l',color:'#ffb300',style:'solid'},
+    {id:2,from:1,to:3,fromSide:'b',toSide:'l',color:'#ffb300',style:'dashed'},
+    {id:3,from:2,to:4,fromSide:'r',toSide:'l',color:'#4a9eff',style:'solid'},
+    {id:4,from:3,to:5,fromSide:'r',toSide:'l',color:'#ff6b35',style:'flow'},
+    {id:5,from:4,to:6,fromSide:'b',toSide:'t',color:'#e50914',style:'solid'},
+    {id:6,from:5,to:6,fromSide:'b',toSide:'r',color:'#b44aff',style:'particle'},
+  ];
+  sheets[0].nodes=sn; sheets[0].connections=sc;
+  nid=20; cid=10;
+  renderAll(); applyTransform();
+  hint('Drag from a port dot to another node\'s port to connect · Double-click canvas for new node · 🎨 for themes', 6000);
+}
+
+init();
+</script>
+</body>
+</html>
